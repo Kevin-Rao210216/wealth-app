@@ -6,7 +6,7 @@ import json
 # --- [1. 頁面配置] ---
 st.set_page_config(page_title="自製粒子動力學模型", layout="wide")
 
-st.title("🌌 自製粒子動力學模型 - 多階段平衡偵測版")
+st.title("🌌 自製粒子動力學模型")
 
 st.markdown("""
     <style>
@@ -56,24 +56,24 @@ html_template = """
     
     <div style="display: grid; grid-template-columns: 60% 38%; gap: 2%; height: 520px; margin-bottom: 25px;">
         
-        <div class="cyber-container" style="border-color: #00ffcc; box-shadow: 0 0 15px rgba(0, 255, 204, 0.4); position: relative;">
+        <div class="cyber-container" style="border-color: #00ffcc; border: 1px solid #00ffcc; box-shadow: 0 0 15px rgba(0, 255, 204, 5); position: relative;">
             <div class="cyber-header" style="color: #00ffff !important; text-shadow: 0 0 10px #00ffff, 0 0 5px #00ffff;">🛰️ 實時粒子空間動態 (3D Space)</div>
-            <div id="vpython-canvas" style="width: 100%; height: 100%; background:#050505;"></div>
-            <div style="position: absolute; top: 55px; left: 15px; pointer-events: none; z-index: 100;">
-                <div id="hud-display" style="color: #00ffcc; font-size: 11px; background: rgba(0,0,0,0.6); padding: 8px; border-left: 3px solid #00ffcc; line-height: 1.5;">
+            <div id="vpython-canvas" style="width: 100%; height: 90%; background:#050505;"></div>
+            <div style="position: absolute; top: 35px; left: 15px; pointer-events: none; z-index: 100;">
+                <div id="hud-display" style="color: #00ffcc; font-size: 13px; background: rgba(0,0,0,0.6); padding: 8px; border-left: 3px solid #00ffcc; line-height: 1.5;">
                     SYSTEM_MONITOR: ACTIVE<br>DETECTION_PHASE: 0
                 </div>
             </div>
         </div>
         
         <div style="display: flex; flex-direction: column; gap: 15px;">
-            <div class="cyber-container" style="border-color: #ff00ff; box-shadow: 0 0 15px rgba(255, 0, 255, 0.3); flex: 1;">
-                <div class="cyber-header" style="color:#ff00ff; border-color:#ff00ff44;">🔬 核心數據：財富分佈直方圖</div>
+            <div class="cyber-container" style="border-color: #ff00ff; border: 1px solid #ff00ff; box-shadow: 0 0 15px rgba(255, 0, 255, 5); flex: 1;">
+                <div class="cyber-header" style="color:#ff00ff; border-color:#ff00ff;">🔬 核心數據：財富分佈直方圖</div>
                 <div style="padding: 10px; flex-grow: 1;"><canvas id="histChart"></canvas></div>
             </div>
             
-            <div class="cyber-container" style="border-color: #ff00ff; box-shadow: 0 0 15px rgba(255, 0, 255, 0.3); flex: 1;">
-                <div class="cyber-header" style="color:#ff00ff; border-color:#ff00ff44;">🔬 基尼係數趨勢 (GINI INDEX EVOLUTION)</div>
+            <div class="cyber-container" style="border-color: #ff00ff; border: 1px solid #ff00ff; box-shadow: 0 0 15px rgba(255, 0, 255, 5); flex: 1;">
+                <div class="cyber-header" style="color:#ff00ff; border-color:#ff00ff;">🔬 基尼係數趨勢 (GINI INDEX EVOLUTION)</div>
                 <div style="padding: 10px; flex-grow: 1; display: flex; flex-direction: column;">
                     <div style="flex-grow: 1;"><canvas id="giniChart"></canvas></div>
                     <div id="live-metrics" style="background: #000; padding: 10px; border: 1px solid #ff00ff; margin-top: 5px; font-size: 12px; color: #ff00ff; text-shadow: 0 0 5px #ff00ff;">INITIALIZING...</div>
@@ -83,24 +83,24 @@ html_template = """
     </div>
 
     <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; height: 220px; margin-bottom: 25px;">
-        <div class="cyber-container" style="border-color: #00ffcc; box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);">
+        <div class="cyber-container" style="border-color: #00ffcc; border: 1px solid #00ffff; box-shadow: 0 0 15px rgba(0, 255, 255, 5);">
             <div class="cyber-header" style="color: #00ffff !important; text-shadow: 0 0 10px #00ffff, 0 0 5px #00ffff;">📈 羅倫茲曲線 (LORENZ CURVE)</div>
             <div style="flex-grow: 1; padding: 15px;"><canvas id="lorenzChart"></canvas></div>
         </div>
         
-        <div class="cyber-container" style="border-color: #ffff00; box-shadow: 0 0 15px rgba(255, 255, 0, 0.5);">
+        <div class="cyber-container" style="border-color: #ffff00; border: 1px solid #ffff00; box-shadow: 0 0 15px rgba(255, 255, 0, 5);">
             <div class="cyber-header" style="color:#ffff00; border-color:#ffff0044;">📉 財富排名 (Log-Rank Analysis)</div>
             <div style="flex-grow: 1; padding: 15px;"><canvas id="logChart"></canvas></div>
         </div>
         
-        <div class="cyber-container" style="border-color: #ff3366; box-shadow: 0 0 15px rgba(255, 0, 0, 0.5);">
+        <div class="cyber-container" style="border-color: #ff3366; border: 1px solid #ff3366; box-shadow: 0 0 15px rgba(255, 0, 0, 5);">
             <div class="cyber-header" style="color:#ff3366; border-color:#ff336644;">📋 系統自動日誌 (LOGS)</div>
             <div id="event-log" style="color: #ff3366; font-size: 11px; overflow-y: auto; flex-grow: 1; padding: 15px; background: #050000;"></div>
         </div>
     </div>
 
     <div style="text-align: center; margin-top: 10px;">
-        <button onclick="exportCSV()" style="background: transparent; color: #00ffcc; border: 2px solid #00ffcc; padding: 12px 50px; cursor: pointer; font-family: 'Courier New'; font-weight: bold; text-transform: uppercase; box-shadow: 0 0 20px rgba(0, 255, 204, 0.4); transition: 0.2s;">
+        <button onclick="exportCSV()" style="background: transparent; color: #00ffcc; border: 1px solid #00ffcc; padding: 12px 50px; cursor: pointer; font-family: 'Courier New'; font-weight: bold; text-transform: uppercase; box-shadow: 0 0 20px rgba(0, 255, 204, 0.4); transition: 0.2s;">
             📥 匯出實驗數據 (DATA EXTRACT)
         </button>
         <div id="export-msg" style="margin-top: 10px; font-size: 12px; color: #00ffcc;"></div>
@@ -143,22 +143,41 @@ html_template = """
     scene.add(new THREE.AmbientLight(0x444444));
     const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 1, 1); scene.add(sun);
 
-    // --- 2. Chart.js (配色強化) ---
+    // --- 2. Chart.js (座標軸視覺強化) ---
     function getOpt(xT, yT, color='#00ffcc') {
         return {
-            responsive: true, maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { 
+                legend: { display: false } 
+            },
             scales: {
-                x: { title: { display: true, text: xT, color: color, font: {weight:'bold'} }, ticks: { color: "#444" }, grid: { color: "#1a1a1a" } },
-                y: { title: { display: true, text: yT, color: color, font: {weight:'bold'} }, ticks: { color: "#444" }, grid: { color: "#1a1a1a" } }
+                x: { 
+                    title: { display: true, text: xT, color: color, font: {weight:'bold', size: 12} },
+                    ticks: { color: "#888" }, // X軸文字顏色稍微調亮
+                    grid: { 
+                        color: "rgba(255, 255, 255, 0.75)", // 橫豎網格線：調成帶透明度的白色，會更明顯
+                        lineWidth: 1
+                    },
+                    border: { color: color, width: 2 } // X座標軸主線：用該圖的主色調 (青/粉/黃)
+                },
+                y: { 
+                    title: { display: true, text: yT, color: color, font: {weight:'bold', size: 12} },
+                    ticks: { color: "#888" }, // Y軸文字顏色
+                    grid: { 
+                        color: "rgba(255, 255, 255, 0.75)", // 網格線顏色
+                        lineWidth: 1
+                    },
+                    border: { color: color, width: 2 } // Y座標軸主線：增加粗度
+                }
             }
         };
     }
 
     const histChart = new Chart(document.getElementById('histChart'), {
         type: 'bar',
-        data: { labels: ['0-50','51-100','101-150','151-200','201-250','251-300','301+'], datasets: [{ data: [], backgroundColor: '#00ffcc' }] },
-        options: getOpt('資產 (W)', '數量 (N)', '#00ffcc')
+        data: { labels: ['0-50','51-100','101-150','151-200','201-250','251-300','301+'], datasets: [{ data: [], backgroundColor: '#ff00ff' }] },
+        options: getOpt('資產 (W)', '數量 (N)', '#ff00ff')
     });
     const giniChart = new Chart(document.getElementById('giniChart'), {
         type: 'line',
