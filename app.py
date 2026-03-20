@@ -1,218 +1,257 @@
+# --- [0. 程式庫] ---
 import streamlit as st
-import numpy as np
-import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
 import streamlit.components.v1 as components
-import time
+import json
 
-# --- [1. 頁面極致配置] ---
-st.set_page_config(page_title="終極社會政策實驗室", layout="wide", initial_sidebar_state="expanded")
+# --- [1. 頁面配置] ---
+st.set_page_config(page_title="自製粒子動力學模型", layout="wide")
+
+st.title("🌌 自製粒子動力學模型 - 多階段平衡偵測版")
+
 st.markdown("""
     <style>
-    .main { background-color: #0e1117; }
-    .stMetric { background: #1a1c24; padding: 15px; border-radius: 12px; border: 1px solid #3b3e4a; }
-    .stAlert { background-color: #1a1c24; border: 1px solid #333; }
+    .main { background-color: #000 !important; color: #fff !important; }
+    iframe { border: none !important; }
+    
+    /* 賽博龐克通用霓虹容器樣式 */
+    .cyber-container {
+        border: 2px solid #00ffcc;
+        border-radius: 4px;
+        box-shadow: 0 0 15px rgba(0, 255, 204, 0.4), inset 0 0 8px rgba(0, 255, 204, 0.1);
+        background: #0a0a0a;
+        margin-bottom: 10px;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* 標題列視覺強化 */
+    .cyber-header {
+        background: linear-gradient(90deg, #00ffcc33, transparent);
+        color: #00ffcc;
+        padding: 8px 15px;
+        font-size: 13px;
+        font-weight: bold;
+        text-transform: uppercase;
+        letter-spacing: 2px;
+        border-bottom: 1px solid #00ffcc44;
+    }
     </style>
 """, unsafe_allow_html=True)
 
-st.title("🏛️ 終極社會實驗室：複雜系統與全數據分析結算")
-st.caption("核心引擎版本：Unified Dynamics v9.0 | 狀態：全要素模擬中")
-
-# --- [2. 側邊欄：深度參數控制面板] ---
+# --- [2. 側邊欄變因控制] ---
 with st.sidebar:
-    st.header("⚙️ 核心模擬參數")
-    n_people = st.slider("總人口樣本 (N)", 100, 500, 200)
-    tax_rate = st.slider("交易稅率 (%)", 0, 60, 20) / 100
-    base_cost = st.slider("基本生存成本 (Daily Cost)", 0.1, 10.0, 1.5)
-    
+    st.header("系統參數注入")
+    n_particles = st.slider("粒子總數 (N)", 50, 300, 150)
+    avg_energy = st.slider("財富分配 (T)", 50, 300, 100)
     st.divider()
-    st.header("⚖️ 政策干預工具")
-    en_ubi = st.toggle("UBI 無條件基本收入", value=False)
-    ubi_amount = st.number_input("每日 UBI 撥貼金額", 0.0, 10.0, 0.8)
-    en_inheritance = st.toggle("世代繼承與遺產稅", value=True)
-    inheritance_tax = st.slider("遺產稅率 (%)", 0, 100, 40) / 100
-    
-    st.divider()
-    st.header("🏚️ 社會現實因子")
-    en_trap = st.toggle("貧窮陷阱 (恩格爾定律)", value=True)
-    en_edu = st.toggle("教育紅利 (技能累積機制)", value=True)
-    en_cpi = st.toggle("動態通膨 (CPI 波動)", value=True)
-    en_rg = st.toggle("階級障礙 (r > g 資本優勢)", value=True)
-    en_swan = st.toggle("黑天鵝事件 (系統隨機風險)", value=True)
-    
-    st.divider()
-    update_speed = st.slider("更新速度 (秒/天)", 1, 10, 2)
-    
-    if st.button("🔄 重置全週期實驗"):
-        st.session_state.clear()
+    if st.button("重啟系統模擬"):
         st.rerun()
 
-# --- [3. 系統初始化 (Session State)] ---
-if 'day' not in st.session_state or len(st.session_state.get('wealth', [])) != n_people:
-    st.session_state.day = 0
-    st.session_state.wealth = np.full(n_people, 100.0)
-    st.session_state.initial_wealth = np.full(n_people, 100.0)
-    st.session_state.init_ranks = np.argsort(np.argsort(st.session_state.initial_wealth))
-    st.session_state.skills = np.random.uniform(0.9, 1.1, n_people)
-    st.session_state.history = []
-    st.session_state.events = []
-    st.session_state.logs = ["📢 實驗系統初始化完成。"]
+params_json = json.dumps({"n": n_particles, "init_w": avg_energy})
 
-# --- [4. 關鍵佔位符：修復第一天不更新問題] ---
-# 我們先挖好標題跟日誌的洞，等邏輯跑完再填進去
-header_box = st.empty()
-log_box = st.empty()
-
-# --- [5. 核心經濟動力學引擎 (Engine)] ---
-def run_simulation_engine():
-    w = st.session_state.wealth.copy()
-    s = st.session_state.skills.copy()
-    day = st.session_state.day + 1
+# --- [3. HTML/JS 整合介面] ---
+html_template = """
+<div style="background: #000; font-family: 'Courier New', monospace; padding: 10px; height: 1150px; box-sizing: border-box;">
     
-    # [機制 A] 世代繼承
-    if en_inheritance and day % 100 == 0:
-        pool = np.sum(w) * inheritance_tax
-        w = w * (1 - inheritance_tax) + (pool / n_people)
-        st.session_state.logs.insert(0, f"⏳ 第 {day} 天：世代交替，徵收遺產稅。")
-
-    # [機制 B] 公共建設效益 (基於過往稅收累積)
-    infra_bonus = 0
-    if len(st.session_state.history) > 0:
-        avg_tax = np.mean([h.get("Tax", 0) for h in st.session_state.history[-10:]])
-        infra_bonus = np.clip(avg_tax / (n_people * 2.5), 0, 0.45)
-
-    # [機制 C] UBI 補貼與教育紅利
-    if en_ubi: w += ubi_amount
-    if en_edu:
-        s += (w / 5000) * 0.05
-        s = np.clip(s, 0.5, 4.0)
-
-    # [機制 D] 恩格爾陷阱與動態通膨
-    cpi = max(0.5, np.sum(w) / (n_people * 100.0)) if en_cpi else 1.0
-    daily_cost_final = base_cost * cpi * (1 - infra_bonus)
-    
-    ranks = np.argsort(np.argsort(w))
-    multiplier = np.ones(n_people)
-    if en_trap:
-        multiplier[ranks < int(n_people * 0.2)] = 1.8  # 底層生存壓力加倍
-        multiplier[ranks > int(n_people * 0.9)] = 0.7  # 富人邊際成本極低
-    w = np.maximum(0, w - (daily_cost_final * multiplier))
-
-    # [機制 E] 交易碰撞 (r > g 資本回報模型)
-    idx = np.random.permutation(n_people)
-    daily_tax_total = 0
-    for k in range(0, n_people - 1, 2):
-        i, j = idx[k], idx[k+1]
-        p_i = (w[i] * s[i]) if en_rg else 1
-        p_j = (w[j] * s[j]) if en_rg else 1
-        prob_i = np.clip(p_i / (p_i + p_j), 0.1, 0.9) if (p_i + p_j) > 0 else 0.5
+    <div style="display: grid; grid-template-columns: 60% 38%; gap: 2%; height: 520px; margin-bottom: 25px;">
         
-        trade_vol = (w[i] + w[j]) * 0.12
-        tax = trade_vol * tax_rate
-        daily_tax_total += tax
+        <div class="cyber-container" style="border-color: #00ffcc; box-shadow: 0 0 15px rgba(0, 255, 204, 0.4); position: relative;">
+            <div class="cyber-header" style="color: #00ffff !important; text-shadow: 0 0 10px #00ffff, 0 0 5px #00ffff;">🛰️ 實時粒子空間動態 (3D Space)</div>
+            <div id="vpython-canvas" style="width: 100%; height: 100%; background:#050505;"></div>
+            <div style="position: absolute; top: 55px; left: 15px; pointer-events: none; z-index: 100;">
+                <div id="hud-display" style="color: #00ffcc; font-size: 11px; background: rgba(0,0,0,0.6); padding: 8px; border-left: 3px solid #00ffcc; line-height: 1.5;">
+                    SYSTEM_MONITOR: ACTIVE<br>DETECTION_PHASE: 0
+                </div>
+            </div>
+        </div>
         
-        outcome = np.clip(np.random.normal(prob_i, 0.1), 0, 1)
-        w[i] = w[i] - (trade_vol * 0.5) + (trade_vol - tax) * outcome + (tax / n_people)
-        w[j] = w[j] - (trade_vol * 0.5) + (trade_vol - tax) * (1 - outcome) + (tax / n_people)
+        <div style="display: flex; flex-direction: column; gap: 15px;">
+            <div class="cyber-container" style="border-color: #ff00ff; box-shadow: 0 0 15px rgba(255, 0, 255, 0.3); flex: 1;">
+                <div class="cyber-header" style="color:#ff00ff; border-color:#ff00ff44;">🔬 核心數據：財富分佈直方圖</div>
+                <div style="padding: 10px; flex-grow: 1;"><canvas id="histChart"></canvas></div>
+            </div>
+            
+            <div class="cyber-container" style="border-color: #ff00ff; box-shadow: 0 0 15px rgba(255, 0, 255, 0.3); flex: 1;">
+                <div class="cyber-header" style="color:#ff00ff; border-color:#ff00ff44;">🔬 基尼係數趨勢 (GINI INDEX EVOLUTION)</div>
+                <div style="padding: 10px; flex-grow: 1; display: flex; flex-direction: column;">
+                    <div style="flex-grow: 1;"><canvas id="giniChart"></canvas></div>
+                    <div id="live-metrics" style="background: #000; padding: 10px; border: 1px solid #ff00ff; margin-top: 5px; font-size: 12px; color: #ff00ff; text-shadow: 0 0 5px #ff00ff;">INITIALIZING...</div>
+                </div>
+            </div>
+        </div>
+    </div>
 
-    # [機制 F] 黑天鵝事件
-    if en_swan and np.random.random() < 0.015:
-        w *= 0.72
-        st.session_state.events.append(day)
-        st.session_state.logs.insert(0, f"⚠️ 第 {day} 天：爆發金融海嘯，系統性財富縮水！")
+    <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; height: 220px; margin-bottom: 25px;">
+        <div class="cyber-container" style="border-color: #00ffcc; box-shadow: 0 0 15px rgba(0, 255, 255, 0.5);">
+            <div class="cyber-header" style="color: #00ffff !important; text-shadow: 0 0 10px #00ffff, 0 0 5px #00ffff;">📈 羅倫茲曲線 (LORENZ CURVE)</div>
+            <div style="flex-grow: 1; padding: 15px;"><canvas id="lorenzChart"></canvas></div>
+        </div>
+        
+        <div class="cyber-container" style="border-color: #ffff00; box-shadow: 0 0 15px rgba(255, 255, 0, 0.5);">
+            <div class="cyber-header" style="color:#ffff00; border-color:#ffff0044;">📉 財富排名 (Log-Rank Analysis)</div>
+            <div style="flex-grow: 1; padding: 15px;"><canvas id="logChart"></canvas></div>
+        </div>
+        
+        <div class="cyber-container" style="border-color: #ff3366; box-shadow: 0 0 15px rgba(255, 0, 0, 0.5);">
+            <div class="cyber-header" style="color:#ff3366; border-color:#ff336644;">📋 系統自動日誌 (LOGS)</div>
+            <div id="event-log" style="color: #ff3366; font-size: 11px; overflow-y: auto; flex-grow: 1; padding: 15px; background: #050000;"></div>
+        </div>
+    </div>
 
-    # 封存數據
-    sw = np.sort(w)
-    st.session_state.day = day
-    st.session_state.wealth = w
-    st.session_state.skills = s
-    st.session_state.history.append({
-        "Day": day,
-        "Gini": (np.sum((2*np.arange(1,n_people+1)-n_people-1)*sw))/(n_people*np.sum(w)) if np.sum(w)>0 else 1,
-        "Tax": daily_tax_total,
-        "Total": np.sum(w),
-        "CPI": cpi,
-        "Top10": np.mean(sw[-int(n_people*0.1):]),
-        "Bot10": np.mean(sw[:int(n_people*0.1)])
-    })
+    <div style="text-align: center; margin-top: 10px;">
+        <button onclick="exportCSV()" style="background: transparent; color: #00ffcc; border: 2px solid #00ffcc; padding: 12px 50px; cursor: pointer; font-family: 'Courier New'; font-weight: bold; text-transform: uppercase; box-shadow: 0 0 20px rgba(0, 255, 204, 0.4); transition: 0.2s;">
+            📥 匯出實驗數據 (DATA EXTRACT)
+        </button>
+        <div id="export-msg" style="margin-top: 10px; font-size: 12px; color: #00ffcc;"></div>
+    </div>
+</div>
 
-# --- [6. 執行引擎與填補佔位符] ---
-run_simulation_engine()
-header_box.subheader(f"📅 第 {st.session_state.day} 天 實時動態觀測")
-log_box.info(f"📢 系統日誌：{st.session_state.logs[0]}")
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-# --- [7. UI 視覺化佈局] ---
-df_hist = pd.DataFrame(st.session_state.history)
-r1_c1, r1_c2 = st.columns([1, 1])
+<script>
+    const cfg = JSON_PARAMS;
+    let energies = Array(cfg.n).fill(cfg.init_w);
+    let giniHistory = [], timeSteps = [], startTime = Date.now();
+    let csvData = [["Time(s)", "Gini_Index", "Top1_Percent", "Event"]];
 
-with r1_c1:
-    ws_list = st.session_state.wealth.tolist()
-    components.html(f"""
-    <canvas id="stage" width="550" height="280" style="background:#0e1117; border-radius:15px; border:1px solid #444;"></canvas>
-    <script>
-        const ctx=document.getElementById('stage').getContext('2d'); const ws={ws_list};
-        if(!window.pts) window.pts=Array.from({{length:{n_people}}},()=>({{x:Math.random()*550,y:Math.random()*280,vx:(Math.random()-0.5)*3,vy:(Math.random()-0.5)*3}}));
-        ctx.clearRect(0,0,550,280);
-        window.pts.forEach((p,i)=>{{
-            p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>550)p.vx*=-1; if(p.y<0||p.y>280)p.vy*=-1;
-            ctx.beginPath(); ctx.arc(p.x,p.y,Math.sqrt(ws[i])*1.6+2,0,7);
-            ctx.fillStyle=ws[i]<=0?'#444':`hsl(${{Math.max(0,140-ws[i]*0.7)}},80%,55%)`; ctx.fill();
-        }});
-    </script>""", height=300)
+    // --- 多次偵測變數 ---
+    let detectionCount = 0;
+    let isHighInequality = false;
+    const GINI_THRESHOLD = 0.45;
 
-with r1_c2:
-    st.write("🔄 **階級流動五分位轉移矩陣 (Q1->Q5)**")
-    curr_ranks = np.argsort(np.argsort(st.session_state.wealth))
-    init_ranks = st.session_state.init_ranks
-    matrix = np.zeros((5, 5)); bs = n_people / 5
-    for i in range(5):
-        for j in range(5):
-            matrix[i,j] = np.sum((init_ranks >= i*bs) & (init_ranks < (i+1)*bs) & (curr_ranks >= j*bs) & (curr_ranks < (j+1)*bs))
-    fig_heat = px.imshow(matrix / bs * 100, x=['Q1','Q2','Q3','Q4','Q5'], y=['Q1','Q2','Q3','Q4','Q5'], text_auto=".1f", color_continuous_scale="Viridis", template="plotly_dark")
-    fig_heat.update_layout(height=300, margin=dict(l=0,r=0,t=0,b=0))
-    st.plotly_chart(fig_heat, use_container_width=True)
+    // --- 1. Three.js (粒子動畫) ---
+    const scene = new THREE.Scene();
+    const container = document.getElementById('vpython-canvas');
+    const camera = new THREE.PerspectiveCamera(35, container.clientWidth / container.clientHeight, 1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    container.appendChild(renderer.domElement);
+    camera.position.set(280, 220, 320); camera.lookAt(0, 0, 0);
 
-# --- [8. 四大分析圖表區] ---
-st.divider()
-k1, k2, k3, k4 = st.columns(4)
-with k1:
-    st.write("📈 **基尼係數趨勢**")
-    fig_g = px.line(df_hist, x="Day", y="Gini", template="plotly_dark", height=230)
-    for e in st.session_state.events: fig_g.add_vline(x=e, line_dash="dash", line_color="red")
-    st.plotly_chart(fig_g, use_container_width=True)
-with k2:
-    st.write("📊 **洛倫茲分配曲線**")
-    sw = np.sort(st.session_state.wealth); cw = np.cumsum(sw)/np.sum(sw) if np.sum(sw)>0 else np.zeros(n_people)
-    fig_l = go.Figure()
-    fig_l.add_trace(go.Scatter(x=np.linspace(0,1,n_people), y=np.linspace(0,1,n_people), line=dict(dash='dash', color='gray')))
-    fig_l.add_trace(go.Scatter(x=np.linspace(0,1,n_people), y=cw, fill='toself', line=dict(color='#00FFCC')))
-    fig_l.update_layout(height=230, margin=dict(l=0,r=0,t=0,b=0), template="plotly_dark", showlegend=False)
-    st.plotly_chart(fig_l, use_container_width=True)
-with k3:
-    st.write("🧱 **社會階層分佈**")
-    lv = pd.cut(st.session_state.wealth, bins=[-1,1,50,150,500,1e6], labels=['破產','底層','中產','富裕','極富'])
-    fig_p = px.bar(lv.value_counts().reindex(['破產','底層','中產','富裕','極富']), orientation='h', template="plotly_dark", height=230)
-    fig_p.update_layout(margin=dict(l=0,r=0,t=0,b=0), showlegend=False)
-    st.plotly_chart(fig_p, use_container_width=True)
-with k4:
-    st.write("📉 **兩極路徑對比**")
-    fig_path = go.Figure()
-    fig_path.add_trace(go.Scatter(x=df_hist["Day"], y=df_hist["Top10"], name="Top 10%", line=dict(color='#00FFCC')))
-    fig_path.add_trace(go.Scatter(x=df_hist["Day"], y=df_hist["Bot10"], name="Bot 10%", line=dict(color='#FF4B4B')))
-    fig_path.update_layout(height=230, template="plotly_dark", margin=dict(l=0,r=0,t=0,b=0), legend=dict(orientation="h", y=1.2))
-    st.plotly_chart(fig_path, use_container_width=True)
+    const L = 160;
+    const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(L,L,L)), new THREE.LineBasicMaterial({color: 0x00ffcc, opacity: 0.4}));
+    scene.add(box);
+    const balls = [];
+    for (let i = 0; i < cfg.n; i++) {
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(3, 16, 16), new THREE.MeshPhongMaterial({color: 0x00ffff, shininess: 80}));
+        mesh.position.set((Math.random()-0.5)*(L-10), (Math.random()-0.5)*(L-10), (Math.random()-0.5)*(L-10));
+        scene.add(mesh);
+        balls.push({mesh, v: new THREE.Vector3((Math.random()-0.5)*3.5, (Math.random()-0.5)*3.5, (Math.random()-0.5)*3.5)});
+    }
+    scene.add(new THREE.AmbientLight(0x444444));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(1, 1, 1); scene.add(sun);
 
-# --- [9. 終端指標結算報告] ---
-st.divider()
-st.subheader("🏁 全週期政策壓力測試結算")
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("經濟增長率", f"{((df_hist['Total'].iloc[-1]-df_hist['Total'].iloc[0])/df_hist['Total'].iloc[0])*100:.1f}%")
-m2.metric("平均基尼係數", f"{df_hist['Gini'].mean():.3f}")
-m3.metric("當前物價 (CPI)", f"{df_hist['CPI'].iloc[-1]:.2f}")
-climbed = np.sum((init_ranks < bs) & (curr_ranks >= bs * 2)) / bs * 100
-m4.metric("底層翻身成功率", f"{climbed:.1f}%")
+    // --- 2. Chart.js (配色強化) ---
+    function getOpt(xT, yT, color='#00ffcc') {
+        return {
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { title: { display: true, text: xT, color: color, font: {weight:'bold'} }, ticks: { color: "#444" }, grid: { color: "#1a1a1a" } },
+                y: { title: { display: true, text: yT, color: color, font: {weight:'bold'} }, ticks: { color: "#444" }, grid: { color: "#1a1a1a" } }
+            }
+        };
+    }
 
-# --- [10. 自動循環控制] ---
-time.sleep(update_speed)
-st.rerun()
+    const histChart = new Chart(document.getElementById('histChart'), {
+        type: 'bar',
+        data: { labels: ['0-50','51-100','101-150','151-200','201-250','251-300','301+'], datasets: [{ data: [], backgroundColor: '#00ffcc' }] },
+        options: getOpt('資產 (W)', '數量 (N)', '#00ffcc')
+    });
+    const giniChart = new Chart(document.getElementById('giniChart'), {
+        type: 'line',
+        data: { labels: timeSteps, datasets: [{ data: giniHistory, borderColor: '#ff00ff', borderWidth: 3, pointRadius: 0, fill: false }] },
+        options: getOpt('時間 (s)', 'Gini Index', '#ff00ff')
+    });
+    const lorenzChart = new Chart(document.getElementById('lorenzChart'), {
+        type: 'line',
+        data: { labels: [0,10,20,30,40,50,60,70,80,90,100], datasets: [{ data: [], borderColor: '#00ffcc', borderWidth: 3, fill: true, backgroundColor: 'rgba(0, 255, 204, 0.1)' }, { data: [0,10,20,30,40,50,60,70,80,90,100], borderColor: '#333', borderDash: [5,5] }] },
+        options: getOpt('人口百分比 %', '財富百分比 %', '#00ffcc')
+    });
+    const logChart = new Chart(document.getElementById('logChart'), {
+        type: 'line',
+        data: { labels: Array.from({ length: cfg.n }, (_, i) => i + 1), datasets: [{ data: [], borderColor: '#ffff00', borderWidth: 3, pointRadius: 0 }] },
+        options: getOpt('排名 (Rank)', '資產價值 (W)', '#ffff00')
+    });
+
+    // --- 3. 邏輯整合 ---
+    function logEvent(msg, isWarning=false) {
+        const el = document.getElementById('event-log');
+        const time = ((Date.now() - startTime) / 1000).toFixed(1);
+        el.innerHTML = `<div style="margin-bottom:8px; border-bottom:1px solid #300; padding-bottom:4px; color:${isWarning?'#ff3366':'#00ffcc'};">>> [${time}s] ${msg}</div>` + el.innerHTML;
+    }
+
+    function update() {
+        const limit = L / 2;
+        for (let i = 0; i < cfg.n; i++) {
+            let b = balls[i]; b.mesh.position.add(b.v);
+            if (Math.abs(b.mesh.position.x) > limit) b.v.x *= -1;
+            if (Math.abs(b.mesh.position.y) > limit) b.v.y *= -1;
+            if (Math.abs(b.mesh.position.z) > limit) b.v.z *= -1;
+            for (let j = i + 1; j < cfg.n; j++) {
+                if (b.mesh.position.distanceTo(balls[j].mesh.position) < 6) {
+                    let total = energies[i] + energies[j];
+                    let r = Math.random(); energies[i] = total * r; energies[j] = total * (1 - r);
+                    let tv = b.v.clone(); b.v.copy(balls[j].v); balls[j].v.copy(tv);
+                }
+            }
+            let w = Math.max(0.1, energies[i]);
+            b.mesh.material.color.setHSL(Math.max(0, 0.6 - (w / (cfg.init_w * 4)) * 0.6), 0.9, 0.5);
+            let s = Math.sqrt(w / cfg.init_w) * 1.4 + 0.3; b.mesh.scale.set(s, s, s);
+        }
+    }
+
+    setInterval(() => {
+        let sec = ((Date.now() - startTime) / 1000).toFixed(1);
+        let sorted = [...energies].sort((a, b) => a - b);
+        let sum = energies.reduce((a, b) => a + b, 0);
+        let gSum = 0; sorted.forEach((v, i) => gSum += (i + 1) * v);
+        let gini = (2 * gSum / (cfg.n * sum)) - (cfg.n + 1) / cfg.n;
+
+        let top1Val = sorted.slice(-Math.ceil(cfg.n * 0.01)).reduce((a, b) => a + b, 0);
+        let top1Pct = (top1Val / sum * 100).toFixed(2);
+        let median = sorted[Math.floor(cfg.n / 2)].toFixed(1);
+
+        // --- 多次偵測偵測與回落邏輯 (Schmitt Trigger) ---
+        if (gini >= GINI_THRESHOLD && !isHighInequality) {
+            detectionCount++;
+            isHighInequality = true;
+            logEvent(`⚠️ DETECTION #${detectionCount}: 平衡點偏移 (G > ${GINI_THRESHOLD})`, true);
+            csvData.push([sec, gini.toFixed(4), top1Pct, `Phase_${detectionCount}_Start`]);
+        } else if (gini < GINI_THRESHOLD - 0.03 && isHighInequality) {
+            isHighInequality = false;
+            logEvent(`✅ SYSTEM_RECOVERY: 指數回落穩定區間`);
+        }
+
+        document.getElementById('live-metrics').innerHTML = `TIME: ${sec}s | GINI: ${gini.toFixed(4)}<br>TOP 1% WEALTH: ${top1Pct}% | DETECTIONS: ${detectionCount}`;
+        document.getElementById('hud-display').innerHTML = `SYSTEM_MONITOR: ACTIVE<br>DETECTION_PHASE: ${detectionCount}<br>LIVE_GINI: ${gini.toFixed(3)}`;
+
+        // 更新圖表 (完全保留原始分類區間)
+        histChart.data.datasets[0].data = [0,0,0,0,0,0,0]; 
+        energies.forEach(e => { if(e<30) histChart.data.datasets[0].data[0]++; else if(e<70) histChart.data.datasets[0].data[1]++; else if(e<120) histChart.data.datasets[0].data[2]++; else if(e<180) histChart.data.datasets[0].data[3]++; else if(e<250) histChart.data.datasets[0].data[4]++; else if(e<300) histChart.data.datasets[0].data[5]++; else histChart.data.datasets[0].data[6]++; });
+        histChart.update('none');
+        
+        giniHistory.push(gini); timeSteps.push(sec); if(giniHistory.length>50) { giniHistory.shift(); timeSteps.shift(); }
+        giniChart.update('none');
+        
+        let lData = [0]; let cSum = 0; for (let i=1; i<=10; i++) { cSum = sorted.slice(0, Math.floor(cfg.n * (i/10))).reduce((a,b)=>a+b,0); lData.push((cSum/sum*100).toFixed(1)); }
+        lorenzChart.data.datasets[0].data = lData; lorenzChart.update('none');
+        
+        logChart.data.datasets[0].data = [...sorted].reverse(); logChart.update('none');
+    }, 500);
+
+    window.exportCSV = function() {
+        let csvContent = "data:text/csv;charset=utf-8," + csvData.map(e => e.join(",")).join("\\n");
+        let link = document.createElement("a"); link.setAttribute("href", encodeURI(csvContent)); link.setAttribute("download", "collision_data.csv");
+        document.body.appendChild(link); link.click();
+        document.getElementById('export-msg').innerText = ">> DATA_PACK_EXTRACTED_SUCCESSFULLY";
+    }
+
+    function animate() { requestAnimationFrame(animate); update(); renderer.render(scene, camera); }
+    animate();
+</script>
+""".replace("JSON_PARAMS", params_json)
+
+components.html(html_template, height=900)
